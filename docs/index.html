@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<meta name="description" content="Play Reversi with a move predictor trained on Keisuke Fukuchi’s tournament games.">
+<title>Reversi</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<main class="shell">
+<header class="header">
+  <button class="primary" id="new-game" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>New Game</button>
+  <nav aria-label="Game controls"><button id="settings" type="button" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3h4l.7 2.4 2 .9 2.3-1.1 2 3.4-1.9 1.8v3.2l1.9 1.8-2 3.4-2.3-1.1-2 .9L14 21h-4l-.7-2.4-2-.9L5 18.8l-2-3.4 1.9-1.8v-3.2L3 8.6l2-3.4 2.3 1.1 2-.9Z"/><circle cx="12" cy="12" r="3.2"/></svg><span>Settings</span></button></nav>
+</header>
+<div class="workspace">
+  <section class="board-area" aria-label="Reversi board">
+    <div class="board-frame" id="board-frame">
+      <div class="coord-horizontal" aria-hidden="true">ABCDEFGH</div>
+      <div class="coord-vertical" aria-hidden="true">12345678</div>
+      <div class="board" id="board" role="group" aria-label="Game board"></div>
+    </div>
+    <div class="board-actions"><div id="turn" class="turn" aria-live="polite"></div><button type="button" id="undo" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 4 9l5 5M4 9h10a6 6 0 1 1 0 12h-3"/></svg>Undo</button><button id="pause" type="button" hidden>Pause</button></div>
+    <div id="board-status" aria-live="polite"></div>
+  </section>
+  <aside class="side">
+    <div class="scores" aria-label="Current scores">
+      <div><span class="mini-disc black"></span><strong>Black</strong><b id="black-total">2</b><span id="black-count"></span></div>
+      <div><span class="mini-disc white"></span><strong>White</strong><b id="white-total">2</b><span id="white-count"></span></div>
+    </div>
+    <section class="machine" id="opponent-panel" hidden>
+      <div class="section-line"><label for="opponent">Opponent</label><button type="button" id="about-model" aria-label="About the prediction model" title="About the prediction model"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.4"/></svg></button></div>
+      <select id="opponent"><option value="hybrid">Fukuchi + Engine</option><option value="model">Fukuchi model</option><option value="engine">Classic engine</option></select>
+      <p id="model-summary"></p>
+    </section>
+    <section class="history-section"><h2>Move History</h2><div class="history" id="history" tabindex="0" aria-label="Move history">
+      <table class="history-table">
+        <thead><tr><th scope="col"><span class="history-piece black" aria-hidden="true"></span>Black</th><th scope="col"><span class="history-piece white" aria-hidden="true"></span>White</th></tr></thead>
+        <tbody id="history-body"><tr><td colspan="2" class="empty-history">No moves yet.</td></tr></tbody>
+      </table>
+    </div></section>
+    <section class="lookahead" id="lookahead"><h2>Lookahead</h2>
+      <label for="midgame">Midgame</label><select id="midgame" aria-label="Midgame lookahead"></select>
+      <label for="exact">Exact</label><select id="exact" aria-label="Exact endgame empty squares"></select>
+    </section>
+    <div id="sharing-panel" hidden><small id="sharing-status" aria-live="polite">Sharing off</small> <button type="button" id="sharing-toggle">Data sharing</button></div>
+    </aside>
+</div>
+</main>
+<dialog id="about" aria-labelledby="about-title">
+  <div class="dialog-head"><h2 id="about-title">Fukuchi model</h2><button type="button" id="close-about" aria-label="Close">×</button></div>
+  <p id="about-summary"></p>
+  <p><b>Fukuchi + Engine</b> combines the model’s preferences with strategic search. Exact endgame search ignores style.</p>
+  <p><b>Fukuchi model</b> uses move rankings. <b>Classic engine</b> uses strategic search.</p>
+  <p>With move variety on, the computer varies tournament openings and chooses among closely ranked moves. Exact search stays unchanged.</p>
+  <p class="validation" id="validation"></p>
+</dialog>
+<dialog id="settings-dialog" aria-labelledby="settings-title">
+<form id="settings-form" method="dialog">
+  <div class="dialog-head"><h2 id="settings-title">Settings</h2><button type="button" id="close-settings" aria-label="Close settings">×</button></div>
+  <fieldset><legend>Game</legend><label for="mode">Game mode</label><select id="mode"><option value="ai">Human vs Computer</option><option value="human">Human vs Human</option><option value="computer">Computer vs Computer</option></select>
+  <label class="check" id="vary-row" hidden><input type="checkbox" id="variety"> Vary computer moves</label>
+  <div id="color-row" class="setting-row"><label for="color">Play as</label><select id="color"><option value="black">Black</option><option value="white">White</option><option value="random">Random</option></select></div></fieldset>
+  <fieldset><legend>Display</legend>
+    <label class="check"><input type="checkbox" id="legal"> Show legal moves</label>
+    <label class="check"><input type="checkbox" id="last"> Highlight last move</label>
+    <label class="check"><input type="checkbox" id="coords"> Show board coordinates</label>
+    <label class="check"><input type="checkbox" id="sound"> Sound effects</label>
+  </fieldset>
+  <div class="dialog-actions"><button type="button" id="cancel-settings">Cancel</button><button type="submit" id="apply-settings" class="primary">Apply</button></div>
+  <p id="settings-note" hidden>Changing the game mode or player color starts a new game.</p>
+</form>
+</dialog>
+<dialog id="confirm-dialog"><div class="dialog-head"><h2>New game</h2></div><p>Start a new game and discard the current match?</p><div class="dialog-actions"><button id="cancel-new">Cancel</button><button class="primary" id="confirm-new">Start game</button></div></dialog>
+<dialog id="sharing-dialog" aria-labelledby="sharing-title">
+  <div class="dialog-head"><h2 id="sharing-title">Share game history?</h2></div>
+  <p>Help the website owner study Reversi moves and improve the prediction model. If you agree, your moves, board positions, game settings, results and time between moves are sent to the owner's database with a random session ID. No name or email is requested.</p>
+  <p>You can play privately, or change your choice with Data sharing. Enabling sharing starts a new match. Turning it off stops new records; already saved records remain with the owner.</p>
+  <div class="dialog-actions"><button type="button" id="share-no">Play privately</button><button type="button" class="primary" id="share-yes">Share &amp; play</button></div>
+</dialog>
+<script type="module" src="./app.mjs"></script>
+</body>
+</html>
